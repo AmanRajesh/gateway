@@ -1,0 +1,59 @@
+server:
+  port: 9090
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        # --- Auth Service ---
+        - id: auth-service
+          # CHANGE: 'auth-service' -> 'AUTH-SERVICE' (Check your Eureka dashboard for exact name)
+          uri: lb://AUTH-SERVICE
+          predicates:
+            - Path=/auth/**, /api/auth/**, /login/oauth2/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: authCircuitBreaker
+                fallbackUri: forward:/fallback
+
+        # --- Client Service ---
+        - id: client-service
+          # CHANGE: 'ClientService' -> 'CLIENTSERVICE'
+          uri: lb://CLIENTSERVICE
+          predicates:
+            - Path=/api/clients/**, /api/reviews/**, /ws/location/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: clientCircuitBreaker
+
+        # --- Job Service ---
+        - id: job-service
+          # CHANGE: 'Job' -> 'JOB'
+          uri: lb://JOB
+          predicates:
+            - Path=/jobs/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: jobCircuitBreaker
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+# Circuit Breaker Config
+resilience4j:
+  circuitbreaker:
+    instances:
+      authCircuitBreaker:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10000
